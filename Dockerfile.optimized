@@ -1,0 +1,48 @@
+# Multi-stage Dockerfile for Cargo Tracker
+# Stage 1: Build the application
+FROM maven:3.8.6-openjdk-17-slim AS builder
+
+# Set working directory
+WORKDIR /app
+
+# Copy pom.xml and download dependencies (cached layer)
+COPY pom.xml .
+RUN mvn dependency:go-offline -B
+
+# Copy source code
+COPY src ./src
+
+# Build the application
+RUN mvn clean package -DskipTests -Ppayara
+
+# Stage 2: Runtime image
+FROM payara/server-full:6.2023.12-jdk17
+
+# Labels
+LABEL maintainer="your-email@example.com"
+LABEL application="cargo-tracker"
+LABEL version="1.0"
+
+# Environment variables
+ENV JAVA_OPTS="-Xms512m -Xmx1024m"
+ENV DB_HOST="postgres"
+ENV DB_PORT="5432"
+ENV DB_NAME="cargotracker"
+ENV DB_USER="cargotracker"
+ENV DB_PASSWORD="cargotracker123"
+
+# Copy the WAR file from builder stage
+COPY --from=builder /app/target/cargo-tracker.war ${DEPLOY_DIR}
+
+# Copy configuration files if any
+COPY --from=builder /app/src/main/liberty/config/* ${CONFIG_DIR}/ || true
+
+# Expose ports
+EXPOSE 8080 8181 4848
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 \
+  CMD curl -f http://localhost:8080/cargo-tracker/ || exit 1
+
+# Start Payara Server
+CMD ["asadmin", "start-domain", "--verbose"]
