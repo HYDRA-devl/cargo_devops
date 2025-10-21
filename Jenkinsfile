@@ -15,21 +15,21 @@ pipeline {
             steps {
                 echo '========== Cloning Repository =========='
                 checkout scm
-                sh 'git log --oneline -5'
+                bat 'git log --oneline -5'  // Changed sh to bat
             }
         }
 
         stage('2. Compile Project') {
             steps {
                 echo '========== Compiling Project =========='
-                sh 'mvn clean compile'
+                bat 'mvn clean compile'  // Changed sh to bat
             }
         }
 
         stage('3. Run Unit Tests') {
             steps {
                 echo '========== Running Unit Tests =========='
-                sh 'mvn test'
+                bat 'mvn test'  // Changed sh to bat
             }
             post {
                 always {
@@ -41,7 +41,7 @@ pipeline {
         stage('4. Package Application') {
             steps {
                 echo '========== Packaging Application =========='
-                sh 'mvn package -DskipTests'
+                bat 'mvn package -DskipTests'  // Changed sh to bat
             }
             post {
                 success {
@@ -54,12 +54,7 @@ pipeline {
             steps {
                 echo '========== Running SonarQube Analysis =========='
                 withSonarQubeEnv('SonarQube') {
-                    sh '''
-                        mvn sonar:sonar \
-                        -Dsonar.projectKey=cargotracker \
-                        -Dsonar.projectName='CargoTracker DevOps TP' \
-                        -Dsonar.host.url=${SONAR_HOST_URL}
-                    '''
+                    bat '''mvn sonar:sonar -Dsonar.projectKey=cargotracker -Dsonar.projectName="CargoTracker DevOps TP" -Dsonar.host.url=%SONAR_HOST_URL%'''  // Changed sh to bat
                 }
             }
         }
