@@ -2,34 +2,33 @@ pipeline {
     agent any
     
     tools {
-        maven 'Maven 3.8.6'
-        jdk 'JDK 17'
+        maven 'Maven-3.9.11'
+        jdk 'JDK-17'
     }
-    
+
     environment {
         SONAR_HOST_URL = 'http://localhost:9000'
-        DOCKER_IMAGE = 'your-dockerhub-username/cargo-tracker'
-        DOCKER_TAG = "${BUILD_NUMBER}"
     }
-    
+
     stages {
-        stage('Checkout') {
+        stage('1. Clone Repository') {
             steps {
-                echo 'Cloning repository...'
-                git branch: 'develop', url: 'https://github.com/your-username/cargo-tracker.git'
+                echo '========== Cloning Repository =========='
+                checkout scm
+                sh 'git log --oneline -5'
             }
         }
-        
-        stage('Build') {
+
+        stage('2. Compile Project') {
             steps {
-                echo 'Building the project...'
+                echo '========== Compiling Project =========='
                 sh 'mvn clean compile'
             }
         }
-        
-        stage('Unit Tests') {
+
+        stage('3. Run Unit Tests') {
             steps {
-                echo 'Running unit tests...'
+                echo '========== Running Unit Tests =========='
                 sh 'mvn test'
             }
             post {
@@ -38,94 +37,40 @@ pipeline {
                 }
             }
         }
-        
-        stage('Package') {
+
+        stage('4. Package Application') {
             steps {
-                echo 'Packaging application...'
+                echo '========== Packaging Application =========='
                 sh 'mvn package -DskipTests'
             }
+            post {
+                success {
+                    archiveArtifacts artifacts: '**/target/*.war', fingerprint: true
+                }
+            }
         }
-        
-        stage('SonarQube Analysis') {
+
+        stage('5. SonarQube Analysis') {
             steps {
-                echo 'Running SonarQube analysis...'
+                echo '========== Running SonarQube Analysis =========='
                 withSonarQubeEnv('SonarQube') {
                     sh '''
                         mvn sonar:sonar \
-                        -Dsonar.projectKey=cargo-tracker \
-                        -Dsonar.projectName='Cargo Tracker' \
+                        -Dsonar.projectKey=cargotracker \
+                        -Dsonar.projectName='CargoTracker DevOps TP' \
                         -Dsonar.host.url=${SONAR_HOST_URL}
                     '''
                 }
             }
         }
-        
-        stage('Quality Gate') {
-            steps {
-                echo 'Checking SonarQube Quality Gate...'
-                timeout(time: 5, unit: 'MINUTES') {
-                    waitForQualityGate abortPipeline: true
-                }
-            }
-        }
-        
-        stage('Build Docker Image') {
-            steps {
-                echo 'Building Docker image...'
-                script {
-                    docker.build("${DOCKER_IMAGE}:${DOCKER_TAG}")
-                    docker.build("${DOCKER_IMAGE}:latest")
-                }
-            }
-        }
-        
-        stage('Push to Docker Hub') {
-            steps {
-                echo 'Pushing image to Docker Hub...'
-                script {
-                    docker.withRegistry('https://registry.hub.docker.com', 'dockerhub-credentials') {
-                        docker.image("${DOCKER_IMAGE}:${DOCKER_TAG}").push()
-                        docker.image("${DOCKER_IMAGE}:latest").push()
-                    }
-                }
-            }
-        }
-        
-        stage('Deploy to Kubernetes') {
-            steps {
-                echo 'Deploying to Kubernetes...'
-                script {
-                    sh '''
-                        kubectl apply -f k8s/deployment.yaml
-                        kubectl apply -f k8s/service.yaml
-                        kubectl apply -f k8s/ingress.yaml
-                        kubectl set image deployment/cargo-tracker cargo-tracker=${DOCKER_IMAGE}:${DOCKER_TAG}
-                    '''
-                }
-            }
-        }
     }
-    
+
     post {
         success {
-            echo 'Pipeline completed successfully!'
-            emailext (
-                subject: "SUCCESS: Job '${env.JOB_NAME} [${env.BUILD_NUMBER}]'",
-                body: "Build successful! Check console output at ${env.BUILD_URL}",
-                to: 'your-email@example.com'
-            )
+            echo '✅ Pipeline Étape 2 completed successfully!'
         }
         failure {
-            echo 'Pipeline failed!'
-            emailext (
-                subject: "FAILED: Job '${env.JOB_NAME} [${env.BUILD_NUMBER}]'",
-                body: "Build failed! Check console output at ${env.BUILD_URL}",
-                to: 'your-email@example.com'
-            )
-        }
-        always {
-            echo 'Cleaning up workspace...'
-            cleanWs()
+            echo '❌ Pipeline failed!'
         }
     }
 }
